@@ -1,12 +1,12 @@
 ---
 layout: post
-title: "Linux 파일 권한: 읽기·쓰기·실행 권한 읽기와 Permission denied 원인 찾기"
+title: "Linux 파일 권한: 권한 읽기, Permission denied 원인 찾기, umask와 공유 폴더"
 date: 2026-12-02 09:00:00 +0900
 categories: [Linux]
-tags: [Linux, Ubuntu, Permission, chmod, chown, namei, PermissionDenied]
+tags: [Linux, Ubuntu, Permission, chmod, chown, namei, PermissionDenied, umask, setgid]
 ---
 
-같은 파일이라도 어떤 사용자는 읽을 수 있고 다른 사용자는 거부된다. 리눅스는 명령을 실행하는 사용자의 번호와 소속 그룹을 파일에 적힌 권한과 비교해서 접근을 허용하거나 거절하기 때문이다. 이 글은 두 부분으로 구성된다. 먼저 `ls -l`에 나오는 권한 표시를 읽고 `chmod`로 바꾸며 파일과 폴더에서 권한이 어떻게 다르게 작동하는지 비교한다. 이어서 `Permission denied`라는 같은 메시지 뒤에 있는 서로 다른 원인을 사용자, 소유권, 파일 권한, 상위 경로 순서로 좁혀 가며 복구하는 방법을 정리한다. 실습은 `~/linux-lab` 아래에서 진행하며, 접속 계정 이름은 예시로 `ubuntu`를 쓴다.
+같은 파일이라도 어떤 사용자는 읽을 수 있고 다른 사용자는 거부된다. 리눅스는 명령을 실행하는 사용자의 번호와 소속 그룹을 파일에 적힌 권한과 비교해서 접근을 허용하거나 거절하기 때문이다. 이 글은 세 부분으로 구성된다. 먼저 `ls -l`에 나오는 권한 표시를 읽고 `chmod`로 바꾸며 파일과 폴더에서 권한이 어떻게 다르게 작동하는지 비교한다. 이어서 `Permission denied`라는 같은 메시지 뒤에 있는 서로 다른 원인을 사용자, 소유권, 파일 권한, 상위 경로 순서로 좁혀 가며 복구하는 방법을 정리한다. 마지막으로 새 파일이 어떤 권한으로 시작하는지 정하는 `umask`를 살펴보고, 앞 글에서 만든 두 연습 사용자가 함께 고칠 수 있는 공유 폴더를 만든다. 실습은 `~/linux-lab` 아래에서 진행하며, 접속 계정 이름은 예시로 `ubuntu`를 쓴다.
 
 ## 권한 표시는 누구에게 어떤 문을 열어둘지 정한 규칙이다
 
@@ -110,7 +110,7 @@ echo "inside gate" > gate/inside.txt
 stat -c '%A %a %U:%G %n' note.txt gate gate/inside.txt
 ```
 
-`stat -c '%A %a %U:%G %n'`은 표시 형태의 권한, 숫자 권한, 소유자:그룹, 이름을 한 줄에 보여 준다. 새 파일의 기본 권한은 환경 설정(umask)에 따라 정해지고 Ubuntu에서는 보통 `664`(파일), `775`(폴더)다.
+`stat -c '%A %a %U:%G %n'`은 표시 형태의 권한, 숫자 권한, 소유자:그룹, 이름을 한 줄에 보여 준다. 새 파일의 기본 권한은 환경 설정(umask)에 따라 정해지고 Ubuntu에서는 보통 `664`(파일), `775`(폴더)다. 이 기본값이 정해지는 원리는 뒤의 umask 절에서 다룬다.
 
 ### 파일의 읽기와 쓰기 비교
 
@@ -313,12 +313,220 @@ sudo -u lab-alice cat /home/ubuntu/linux-lab/permission-fix/gate/path-note.txt
 | 폴더에 쓰기·실행 권한이 없다 | `touch`, 저장, 삭제가 거부됨 | `ls -ld 폴더`로 폴더 권한 확인 |
 | 소유자·그룹이 다르다 | `ls -l`의 소유자가 예상과 다름 | `chown`으로 정정 |
 | 그룹에 가입했는데 적용 안 됨 | `id 사용자`에는 보이는데 `groups`에는 안 보임 | 새로 로그인한 셸에서 확인 |
+| 같은 그룹인데 다른 사람이 만든 파일을 수정할 수 없다 | `ls -l`에서 그룹 칸에 `w`가 없거나 그룹이 팀 그룹이 아님 | 공유 폴더의 setgid와 만든 사람의 umask 확인 (아래 절) |
 | `sudo ... > 파일` | 리다이렉션만 거부됨 | `... \| sudo tee 파일` 사용 |
 | 실행 금지로 마운트된 위치 | 실행 권한이 있어도 실행 거부 | 마운트 옵션(`noexec`) 확인 |
 | 컨테이너 볼륨 | 컨테이너 사용자 번호와 볼륨 소유자 번호 불일치 | 컨테이너의 `runAsUser`, `fsGroup`과 소유권 확인 |
 | 권한 표시는 맞는데 거부됨 | 보안 모듈(AppArmor 등)이 막는 경우 | 시스템 로그 확인 |
 
 권한 비트만으로 설명되지 않는 경우도 있으므로 위 순서로 확인한 뒤에도 원인이 안 보이면 로그를 본다. 쿠버네티스에서 볼륨에 쓰지 못하는 문제는 대개 컨테이너 프로세스의 사용자·그룹 번호와 볼륨의 소유권이 맞지 않아서 생기므로, 이 글의 `id`, `ls -l`, `chown` 개념이 그대로 적용된다.
+
+## 새 파일은 어떤 권한으로 시작하는가
+
+앞의 실험에서 `echo "..." > note.txt`로 만든 파일은 우리가 권한을 정하지 않았는데도 `-rw-rw-r--` 같은 권한으로 시작했다. 처음부터 주어지는 권한에도 기준이 있고, 그 기준이 **umask**다.
+
+### umask는 새 항목에서 뺄 권한을 정한다
+
+프로그램은 파일이나 폴더를 만들 때 권한을 요청한다. 일반 파일은 보통 실행 권한 없이 `666`(`rw-rw-rw-`)을, 폴더는 들어갈 수 있도록 실행 권한까지 포함해 `777`(`rwxrwxrwx`)을 요청한다. `umask`는 이 요청에서 **빼둘 권한**을 정한다. 그래서 같은 umask라도 파일과 폴더의 결과가 다르다. 한 가지 기억할 점이 있다. umask는 앞으로 만들 항목의 권한을 제한할 뿐이고, **이미 있는 파일의 권한은 바꾸지 않으며** 권한을 더하는 설정도 아니다.
+
+```bash
+umask
+# 0002      ← 예시. Ubuntu 일반 사용자는 0002 또는 0022인 경우가 많다
+umask -S
+# u=rwx,g=rwx,o=rx    ← 허용되는 권한을 문자로 표시
+```
+
+출력의 맨 앞 `0`은 특수 권한 자리이고, 이어지는 세 자리가 소유자, 그룹, 기타 사용자에게서 뺄 권한이다.
+
+| umask | 파일 (666 요청) | 폴더 (777 요청) | 빼는 것 |
+|---|---|---|---|
+| `022` | `644` (`rw-r--r--`) | `755` (`rwxr-xr-x`) | 그룹과 기타의 쓰기 |
+| `002` | `664` (`rw-rw-r--`) | `775` (`rwxrwxr-x`) | 기타의 쓰기 |
+| `027` | `640` (`rw-r-----`) | `750` (`rwxr-x---`) | 그룹의 쓰기, 기타의 모든 권한 |
+| `007` | `660` (`rw-rw----`) | `770` (`rwxrwx---`) | 기타의 모든 권한 |
+
+`027`은 그룹의 쓰기 권한과 그 밖의 사용자의 모든 권한을 빼고, `007`은 그 밖의 사용자의 모든 권한을 뺀다. 계산은 숫자 빼기가 아니라 **권한 비트를 지우는 방식**이다. 예를 들어 파일에 `033`을 적용하면 `666`에서 `033`을 뺀 `633`이 아니라, 쓰기·실행 비트를 지운 `644`가 된다. 숫자 빼기로 외우지 말고 "요청한 권한 중 umask에 적힌 권한을 지운다"고 이해한다.
+
+### 별도 셸에서 바꾼 umask는 원래 셸에 남는가
+
+umask는 **현재 셸과 그 셸이 실행하는 프로그램**에만 적용된다. 실습은 별도의 Bash를 실행해서 진행하면 원래 셸의 설정을 건드리지 않고 비교할 수 있다.
+
+```bash
+mkdir -p ~/linux-lab/umask-lab && cd ~/linux-lab/umask-lab
+umask                              # 0002 (원래 셸의 값을 기록해 둔다)
+touch before.txt
+
+bash                               # 별도 Bash 시작 (프롬프트는 같아 보인다)
+umask 027
+touch after.txt
+mkdir after-dir
+ls -ld before.txt after.txt after-dir
+# -rw-rw-r-- 1 ubuntu ubuntu ... before.txt     ← 이미 있던 파일은 그대로
+# -rw-r----- 1 ubuntu ubuntu ... after.txt      ← 640
+# drwxr-x--- 2 ubuntu ubuntu ... after-dir      ← 750
+exit                               # 원래 셸로 복귀
+
+umask                              # 0002 (바꾼 값이 원래 셸에 남지 않는다)
+```
+
+세 가지를 확인한다.
+
+1. 이미 있던 `before.txt`의 권한은 바뀌지 않았다.
+2. 같은 `027`인데 파일은 `640`, 폴더는 `750`이다. 파일은 실행 권한을 요청하지 않았기 때문이다.
+3. `exit`로 별도 Bash를 나오면 원래 셸의 umask는 그대로다.
+
+### 현업에서는 umask를 어디에 쓰는가
+
+- 서버의 사용자별 기본값은 로그인 설정(PAM 설정, `/etc/login.defs`, 셸 설정 파일 등)으로 정해지며 배포판과 사용자 생성 방식마다 다르다. 그래서 공유 작업 전에 **각 사용자의 새 로그인 셸에서 `umask`를 직접 확인한다.**
+- 개인 자료를 다루는 사용자는 `umask 077`을 써서 새 파일이 소유자에게만 열리게 하기도 한다.
+- 계속 적용하려면 `~/.bashrc` 같은 설정 파일에 `umask` 줄을 추가한다. 셸에서 직접 입력한 값은 그 셸을 닫으면 사라진다.
+- 스크립트나 서비스가 만드는 파일의 권한이 예상과 다르면 해당 프로세스의 umask를 의심한다.
+
+## 공유 폴더에서 함께 고치려면 무엇을 맞춰야 하는가
+
+두 사용자가 한 폴더에서 서로의 파일을 고치려면 **두 가지가 함께 맞아야 한다.**
+
+| 필요한 조건 | 의미 | 맞추는 방법 |
+|---|---|---|
+| 새 파일의 **그룹**이 팀 그룹이다 | 소유자가 아닌 팀원이 그룹 권한을 적용받는다 | 폴더에 setgid 설정 |
+| 그 그룹에 **쓰기 권한**이 있다 | 같은 그룹이어도 `w`가 없으면 수정할 수 없다 | 만든 사람의 umask(`002`, `007` 등) |
+
+하나라도 빠지면 팀원이 만든 파일을 고칠 수 없다. 같은 그룹을 이어받는 것과 새 파일에 그룹 쓰기 권한이 생기는 것은 별개이므로 umask도 함께 확인해야 한다.
+
+### 폴더에 setgid를 설정하면 그룹 상속이 일어난다
+
+기본적으로 새 파일의 그룹은 **만든 사용자의 기본 그룹**이다. 폴더에 **setgid**를 설정하면 그 안에서 만든 항목이 **폴더의 그룹을 이어받는다.** 이를 그룹 상속이라고 한다. 하위 폴더에도 setgid가 이어진다.
+
+`chmod`의 네 자리 숫자에서 맨 앞 자리가 특수 권한이다.
+
+| 맨 앞 자리 | 이름 | 폴더에서의 효과 | `ls -l` 표시 |
+|---|---|---|---|
+| `4` | setuid | (폴더에서는 보통 사용하지 않음) | 소유자 `x` 자리 `s` |
+| `2` | setgid | 새 항목이 폴더의 그룹을 이어받음 | 그룹 `x` 자리 `s` |
+| `1` | 스티키 비트 | 자기 파일만 삭제할 수 있음 | 기타 `x` 자리 `t` |
+
+`chmod 2770 폴더`는 앞의 `2`로 setgid를 설정하고, 뒤의 `770`으로 소유자와 그룹에 읽기·쓰기·실행을 허용하며 그 밖의 사용자는 막는다. 기존 권한을 유지한 채 setgid만 더할 때는 `chmod g+s 폴더`도 쓴다. setgid가 설정되면 목록에서 그룹 실행 자리가 `s`로 보인다(`drwxrws---`). 그 자리에 `x`가 없으면 대문자 `S`로 표시된다.
+
+### 준비: 연습 사용자와 공유 폴더를 만든다
+
+앞 글에서 만든 `lab-alice`, `lab-bob`, `lab-team`을 사용한다. 정리하지 않았다면 그대로 있고, 정리했다면 앞 글의 방법으로 다시 만든다.
+
+```bash
+id lab-alice          # groups에 lab-team이 보여야 한다
+id lab-bob
+
+sudo mkdir /srv/linux-lab-share
+sudo chown root:lab-team /srv/linux-lab-share
+sudo chmod 770 /srv/linux-lab-share
+ls -ld /srv/linux-lab-share
+# drwxrwx--- 2 root lab-team 4096 Dec  2 11:00 /srv/linux-lab-share
+```
+
+`/srv`는 서버가 제공하는 자료를 두는 관례적인 위치다. 폴더의 그룹을 `lab-team`으로 하고 `770`을 적용했으므로 팀원만 들어갈 수 있다. 이 상태가 **setgid를 설정하기 전**이고, 이 상태에서 먼저 문제를 확인한다. 각 사용자로 작업할 때는 새 로그인 셸을 열어 `umask`와 소속 그룹을 확인한다. 아래 실험은 `umask`가 `0002`라고 가정하며, 다르면 해당 셸에서 `umask 002`를 실행한 뒤 진행한다.
+
+### 실험 A: setgid가 없을 때
+
+```bash
+sudo -i -u lab-alice
+id                                  # groups=...,lab-team 확인
+umask                               # 0002 아니면 umask 002
+cd /srv/linux-lab-share
+echo "from alice" > a.txt
+ls -l a.txt
+# -rw-rw-r-- 1 lab-alice lab-alice 11 Dec  2 11:05 a.txt    ← 그룹이 lab-alice
+exit
+
+sudo -i -u lab-bob
+cd /srv/linux-lab-share
+cat a.txt                           # from alice   (기타 사용자에게 읽기가 열려 있어 읽힌다)
+echo "edit by bob" >> a.txt         # -bash: a.txt: Permission denied
+exit
+```
+
+새 파일의 그룹이 `lab-team`이 아니라 만든 사람의 기본 그룹 `lab-alice`다. `lab-bob`은 이 파일에서 소유자도 그룹 구성원도 아닌 **기타 사용자**로 분류되어 읽기만 가능하다. 앞에서 정리한 범주 판단 규칙이 그대로 적용된 결과다.
+
+### 실험 B: setgid를 설정한 뒤
+
+```bash
+sudo chmod 2770 /srv/linux-lab-share
+ls -ld /srv/linux-lab-share
+# drwxrws--- 2 root lab-team 4096 Dec  2 11:10 /srv/linux-lab-share
+```
+
+이제 두 사용자가 번갈아 만들고 고쳐 확인한다.
+
+```bash
+sudo -i -u lab-alice
+cd /srv/linux-lab-share
+umask                               # 0002 확인
+echo "from alice" > b.txt
+mkdir sub
+ls -ld b.txt sub
+# -rw-rw-r-- 1 lab-alice lab-team 11 Dec  2 11:12 b.txt
+# drwxrwsr-x 2 lab-alice lab-team 4096 Dec  2 11:12 sub     ← 하위 폴더에도 setgid가 이어짐
+exit
+
+sudo -i -u lab-bob
+cd /srv/linux-lab-share
+echo "edit by bob" >> b.txt          # 성공
+echo "from bob" > c.txt
+ls -l c.txt
+# -rw-rw-r-- 1 lab-bob lab-team 9 Dec  2 11:13 c.txt
+exit
+
+sudo -i -u lab-alice
+echo "edit by alice" >> /srv/linux-lab-share/c.txt    # 성공
+exit
+```
+
+새 파일의 그룹이 모두 `lab-team`이 되었고, 그룹에 쓰기 권한(`rw-rw-r--`)이 있어 서로 고칠 수 있다. 다만 setgid는 **앞으로 만드는 항목에만** 적용된다. 실험 A의 `a.txt`는 여전히 그룹이 `lab-alice`다. 이미 있는 파일은 그룹을 직접 바로잡아야 한다.
+
+```bash
+sudo chown :lab-team /srv/linux-lab-share/a.txt
+ls -l /srv/linux-lab-share/a.txt
+```
+
+### 실험 C: 그룹을 이어받아도 umask 때문에 막히는 경우
+
+```bash
+sudo -i -u lab-alice
+umask 027                           # 이 셸에서만 적용
+cd /srv/linux-lab-share
+echo "from alice" > d.txt
+ls -l d.txt
+# -rw-r----- 1 lab-alice lab-team 11 Dec  2 11:20 d.txt     ← 그룹은 lab-team, 그룹 쓰기 없음
+exit
+
+sudo -i -u lab-bob
+cd /srv/linux-lab-share
+cat d.txt                           # from alice   (그룹 읽기는 가능)
+echo "edit by bob" >> d.txt         # -bash: d.txt: Permission denied
+exit
+```
+
+그룹은 `lab-team`으로 상속되었지만 `027`이 그룹의 쓰기 권한을 빼서 수정할 수 없다. 앞의 원인 확인 순서(사용자 → 소유권 → 파일 권한 → 상위 경로)로 보면 **파일 권한** 단계의 문제다. 파일의 주인인 `lab-alice`가 필요한 부분만 고친다.
+
+```bash
+sudo -i -u lab-alice
+chmod g+w /srv/linux-lab-share/d.txt
+exit
+```
+
+`lab-bob`은 소유자가 아니므로 이 파일의 권한을 직접 바꿀 수 없다. 앞으로 만들 파일에도 그룹 쓰기가 생기게 하려면 작업 전에 `umask 002`나 `umask 007`로 맞춘다.
+
+### 공유 폴더를 운영할 때 알아둘 점
+
+- **서로의 파일 삭제**: `770` 폴더에서는 쓰기·실행 권한이 있는 팀원이 다른 사람의 파일도 지울 수 있다. 삭제를 자기 파일로 제한하려면 스티키 비트를 더해 `3770`을 쓴다.
+- **`777`은 해법이 아니다**: 팀 밖의 사용자까지 접근하게 되므로, 그룹과 폴더 권한으로 범위를 정한다.
+- **그룹만으로 부족할 때**: 사용자별로 세밀하게 권한을 나눠야 하면 ACL(`setfacl`, `getfacl`)을 사용할 수 있다.
+- **컨테이너와의 연결**: 쿠버네티스 Pod의 `fsGroup`은 볼륨의 그룹을 지정하고 새 파일이 그 그룹을 갖도록 setgid 방식으로 동작한다. 공유 폴더에서 맞춘 "그룹 상속"과 같은 개념이다.
+
+실습이 끝나면 공유 폴더를 정리한다. 삭제 전에 경로가 맞는지 확인한다.
+
+```bash
+ls -ld /srv/linux-lab-share
+sudo rm -r /srv/linux-lab-share
+```
 
 ## 용어 정리
 
@@ -335,5 +543,8 @@ sudo -u lab-alice cat /home/ubuntu/linux-lab/permission-fix/gate/path-note.txt
 | `namei -l` | 파일까지 가는 경로의 폴더마다 소유자와 권한을 보여 주는 명령 |
 | `stat -c` | 형식을 지정해 파일의 권한, 소유자 등을 출력하는 명령 |
 | 스티키 비트 | 폴더 권한 끝의 `t`. 자기 파일만 삭제할 수 있게 제한 (`/tmp`) |
-| umask | 새로 만드는 파일과 폴더의 기본 권한을 정하는 설정 |
+| umask | 새 파일과 폴더를 만들 때 요청한 권한에서 뺄 권한을 정하는 설정. 기존 파일은 바꾸지 않음 |
 | Permission denied | 실행 사용자에게 필요한 권한이 없어 접근이 거부되었다는 메시지 |
+| setgid | 폴더에 설정하면 그 안에서 만든 항목이 폴더의 그룹을 이어받게 하는 특수 권한 (`chmod 2770`, `ls -l`의 `s`) |
+| 그룹 상속 | setgid 폴더 안의 새 항목이 만든 사람의 기본 그룹이 아니라 폴더의 그룹을 갖는 동작 |
+| 공유 폴더 | 같은 그룹의 사용자들이 함께 읽고 고치도록 그룹과 권한을 맞춘 폴더 (`root:lab-team`, `2770`) |

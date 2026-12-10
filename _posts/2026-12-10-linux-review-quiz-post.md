@@ -128,7 +128,7 @@ Linux 파트를 공부하면서 정리했던 내용을 다시 확인할 수 있�
     },
     {
       type: '객관식', prompt: '현재 위치가 <code>/home/ubuntu/project</code>일 때 <code>cd ..</code>를 실행하면 어디로 이동할까?',
-      options: ['<code>/home/ubuntu</code>', '<code>/home</code>', '<code>/home/ubuntu/project</code>', 루트 디렉터리 <code>/</code>'], answer: [0],
+      options: ['<code>/home/ubuntu</code>', '<code>/home</code>', '<code>/home/ubuntu/project</code>', '루트 디렉터리 <code>/</code>'], answer: [0],
       explain: '<code>..</code>는 현재 디렉터리의 부모 디렉터리를 뜻합니다. 따라서 한 단계 위인 <code>/home/ubuntu</code>로 이동합니다.'
     },
     {

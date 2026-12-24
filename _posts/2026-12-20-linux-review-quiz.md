@@ -1,320 +1,165 @@
 ---
 layout: post
-title: "Linux 복습 퀴즈: SSH·SCP·네트워크 연결·HTTP·방화벽 20문제"
-date: 2026-12-20
-categories: [LINUX]
+title: "Linux 복습 퀴즈: SSH·SCP·HTTP·방화벽 20문제"
+date: 2026-12-20 09:00:00 +0900
+categories: [Linux]
+tags: [Linux, Ubuntu, SSH, SCP, Network, curl, HTTP, Firewall, UFW]
 ---
 
-**CLOUD INFRA LOG · LINUX REVIEW**
+12월 15일부터 19일까지 정리한 Linux 내용을 바탕으로 SSH 접속, 파일 전송, 연결 경로 확인, HTTP 응답, 방화벽까지 복습할 수 있는 퀴즈를 준비했습니다.
 
-# Linux 복습 퀴즈: SSH·SCP·네트워크 연결·HTTP·방화벽 20문제
+명령어 이름을 떠올리는 데서 그치지 말고, **어느 컴퓨터에서 실행하는지와 연결이 어느 단계에서 막혔는지**를 생각하면서 풀어보세요.
 
-12월 15일부터 19일까지 정리한 Linux 내용을 복습하는 퀴즈입니다. SSH로 서버에 접속하는 과정부터 SCP 파일 전송, 네트워크 연결 정보 확인, `curl` 응답 해석, 클라우드 방화벽과 UFW까지 다룹니다.
+- 범위: SSH 키와 서버 지문, scp, 포트와 이름 해석, curl과 HTTP 상태 코드, 클라우드 방화벽과 UFW
+- 문항: 20문제
+- 유형: 객관식, 복수 선택, O/X
+- 난이도: 초급~초중급
+- 채점: 답안 제출 후 점수와 문항별 해설 제공
+- 권장 시간: 약 10~15분
 
-문제를 먼저 풀고 마지막의 정답 및 해설에서 확인해 보세요.
-
-> 참고: 블로그 글 목록에서 12월 15일, 16일, 18일, 19일 게시물을 확인했습니다. 12월 17일자 게시물은 목록에서 확인되지 않아, 확인 가능한 네 편의 글을 기준으로 구성했습니다.
-
-## 이 글의 목차
-
-1. [Linux 복습 퀴즈](#linux-복습-퀴즈)
-2. [정답 및 해설](#정답-및-해설)
-3. [복습할 때 참고할 글](#복습할-때-참고할-글)
-
----
-
-## Linux 복습 퀴즈
-
-### Q1. SSH 접속 과정에서 개인 키와 서버 호스트 키 지문의 역할을 올바르게 구분한 것은?
-
-- A. 개인 키는 서버의 신원을 확인하고, 호스트 키 지문은 사용자의 로그인 권한을 증명한다.
-- B. 개인 키는 사용자의 접속 자격을 증명하고, 호스트 키 지문은 접속한 서버가 의도한 서버인지 확인한다.
-- C. 두 값 모두 사용자의 비밀번호를 암호화하는 데 사용한다.
-- D. 두 값 모두 서버에 파일로 업로드해야 접속할 수 있다.
-
-### Q2. 처음 접속하는 서버에서 호스트 키 지문 확인 질문이 나타났다. 가장 안전한 행동은?
-
-- A. 처음 보는 질문이므로 무조건 `yes`를 입력한다.
-- B. 개인 키 파일의 내용을 지문 입력란에 붙여 넣는다.
-- C. 기존에 신뢰할 수 있는 접속 경로에서 서버 지문을 조회해 화면의 값과 대조한 뒤 진행한다.
-- D. `known_hosts` 파일을 삭제하고 다시 접속한다.
-
-### Q3. SSH 접속 후 `whoami`, `hostname`, `pwd`를 실행하는 주된 이유는?
-
-- A. SSH 연결의 암호화 알고리즘을 변경하기 위해
-- B. 현재 명령을 실행하는 위치와 접속한 대상 서버를 확인하기 위해
-- C. 서버의 공인 IP를 자동으로 변경하기 위해
-- D. 개인 키 파일의 권한을 자동으로 수정하기 위해
-
-### Q4. macOS 터미널에서 개인 키 파일의 권한을 `chmod 400 linux-lab.pem`으로 설정했다. 이 설정의 의미는?
-
-- A. 소유자에게 읽기 권한만 부여한다.
-- B. 소유자에게 읽기와 쓰기 권한을 부여한다.
-- C. 모든 사용자에게 읽기 권한을 부여한다.
-- D. 소유자와 그룹에 모든 권한을 부여한다.
-
-### Q5. SSH 접속 중 `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!`가 나타났다. 가장 적절한 대응은?
-
-- A. 경고를 무시하고 `yes`를 입력한다.
-- B. `known_hosts`를 무조건 삭제한다.
-- C. 기존 접속 경로 등 신뢰할 수 있는 방법으로 서버 지문이 실제로 바뀌었는지 확인한 뒤 조치한다.
-- D. 개인 키 파일을 서버에 다시 업로드한다.
-
-### Q6. 다음 명령을 내 컴퓨터의 터미널에서 실행한다.
-
-```bash
-scp ./practice.log ubuntu@192.0.2.10:/home/ubuntu/linux-lab/
-```
-
-파일 전송 방향은?
-
-- A. 서버에서 내 컴퓨터로 다운로드
-- B. 내 컴퓨터에서 서버로 업로드
-- C. 서버 내부에서 다른 폴더로 복사
-- D. 파일을 서버와 내 컴퓨터에서 동시에 삭제
-
-### Q7. 다음 명령의 전송 방향은?
-
-```bash
-scp ubuntu@192.0.2.10:/home/ubuntu/linux-lab/error-report.txt ./error-report.txt
-```
-
-- A. 내 컴퓨터에서 서버로 업로드
-- B. 서버에서 내 컴퓨터로 다운로드
-- C. 내 컴퓨터에서 파일 이름만 변경
-- D. 서버에서 파일을 압축
-
-### Q8. SCP 명령에서 `ubuntu@서버주소:/경로`처럼 사용자와 서버 주소가 붙은 경로는 무엇을 의미하는가?
-
-- A. 명령을 실행한 내 컴퓨터의 경로
-- B. 서버에 있는 파일 또는 폴더의 경로
-- C. SSH 개인 키 파일의 경로
-- D. DNS 서버의 주소
-
-### Q9. SCP로 파일을 서버에 올리려고 하는데 목적지 폴더가 존재하지 않는다. 일반적인 SCP 동작에 대한 설명으로 맞는 것은?
-
-- A. SCP가 목적지 폴더를 자동으로 모두 생성한다.
-- B. SCP는 목적지 폴더를 대신 만들어 주지 않으므로 먼저 폴더를 준비해야 한다.
-- C. SCP는 파일을 전송하기 전에 서버를 자동 재부팅한다.
-- D. SCP는 목적지 폴더가 없으면 항상 홈 디렉터리에 저장한다.
-
-### Q10. 서버에 SSH로 로그인할 수 있지만 `/var/www`에 SCP로 파일을 올리면 `Permission denied`가 발생한다. 가장 적절한 설명은?
-
-- A. SSH 로그인이 성공하면 서버의 모든 폴더에 쓸 수 있어야 한다.
-- B. SCP는 로그인한 사용자의 권한으로 파일을 쓰므로 해당 폴더에 쓰기 권한이 없을 수 있다.
-- C. SCP는 SSH와 다른 암호화 연결을 사용하기 때문에 발생한다.
-- D. 서버의 IP 주소가 반드시 잘못되었다는 뜻이다.
-
-### Q11. `ss -ltn 'sport = :8000'` 명령으로 확인하려는 정보는?
-
-- A. 8000번 포트에서 TCP 연결을 기다리는 소켓
-- B. 서버의 디스크 여유 공간
-- C. 현재 로그인한 사용자 목록
-- D. DNS 캐시의 전체 내용
-
-### Q12. `curl`의 종료 상태가 6으로 끝났다. 우선 확인할 문제는?
-
-- A. HTTP 응답 본문에 오타가 있는지
-- B. 도메인 이름을 IP 주소로 해석하는 과정에 문제가 있는지
-- C. 서버의 디스크 사용량이 100%인지
-- D. SSH 개인 키 파일의 읽기 권한이 올바른지
-
-### Q13. HTTP 응답 코드 `404`의 의미로 가장 알맞은 것은?
-
-- A. 서버와 연결 자체가 이루어지지 않았다.
-- B. 요청한 자료를 찾을 수 없다는 응답을 서버가 반환했다.
-- C. 서버가 요청을 정상 처리했다.
-- D. 서버 내부 오류가 발생했다.
-
-### Q14. 다음 명령을 실행했다.
-
-```bash
-curl -i http://127.0.0.1:8000/missing.html
-echo "$?"
-```
-
-서버가 `404`를 반환했고 `echo "$?"`의 결과가 `0`이었다. 이 결과를 올바르게 해석한 것은?
-
-- A. 404는 항상 정상 페이지라는 뜻이다.
-- B. curl이 HTTP 응답을 받아오는 작업은 완료했지만, 요청한 페이지가 존재한다는 뜻은 아니다.
-- C. 서버와 연결되지 않았으므로 상태 코드가 표시된 것이다.
-- D. 종료 상태 0은 서버의 CPU 사용률을 의미한다.
-
-### Q15. `curl --fail-with-body` 옵션을 사용하는 목적은?
-
-- A. HTTP 오류 응답을 실패 종료 상태로 처리하면서 응답 본문도 확인하기 위해
-- B. HTTP 응답 헤더를 모두 제거하기 위해
-- C. 서버의 방화벽을 자동으로 해제하기 위해
-- D. 요청한 파일을 서버에 업로드하기 위해
-
-### Q16. `curl`의 종료 상태가 7로 끝났다. 이번 실습에서 우선 확인할 항목으로 가장 적절한 것은?
-
-- A. 도메인 이름의 철자만 확인한다.
-- B. 서버 주소와 포트, 해당 포트에서 프로그램이 대기 중인지, 방화벽 규칙을 확인한다.
-- C. HTTP 응답 본문에 포함된 HTML 문법을 확인한다.
-- D. 서버의 파일 소유자만 변경한다.
-
-### Q17. 다음 두 방화벽의 역할을 올바르게 설명한 것은?
-
-- A. 클라우드 방화벽은 서버 내부에서, UFW는 서버 외부에서 트래픽을 검사한다.
-- B. 클라우드 방화벽과 UFW는 같은 설정을 공유하므로 한쪽만 변경하면 된다.
-- C. 클라우드 방화벽은 서버 바깥에서, UFW는 Ubuntu 서버 안에서 트래픽을 검사한다.
-- D. UFW는 HTTP 트래픽만 검사하고 SSH 트래픽은 검사하지 않는다.
-
-### Q18. Ubuntu에서 UFW를 활성화하려고 한다. SSH 접속이 끊기는 상황을 예방하기 위한 순서로 가장 적절한 것은?
-
-- A. UFW 활성화 → SSH 22번 허용 → 새 SSH 접속 확인
-- B. SSH 22번 허용 → 자동 복구 예약 확인 → UFW 활성화 → 새 SSH 접속 확인 → 복구 예약 취소
-- C. 기존 SSH 창 닫기 → UFW 활성화 → 모든 포트 허용
-- D. 클라우드 방화벽의 모든 규칙 삭제 → UFW 활성화
-
-### Q19. 외부 컴퓨터에서 서버의 웹 페이지에 접속하려고 한다. 다음 조건 중 외부 접속을 위해 함께 확인해야 하는 항목을 모두 고르면?
-
-- A. 클라우드 방화벽에서 해당 포트를 허용한다.
-- B. UFW가 활성화되어 있다면 해당 포트와 출발지의 접속을 허용한다.
-- C. 웹 서버가 외부 요청을 받을 수 있는 주소에서 대기한다.
-- D. 서버 내부에서 `127.0.0.1`로 접속이 성공하면 외부 접속도 반드시 성공한다.
-
-### Q20. 외부 브라우저에서 서버에 접속했을 때 즉시 `Connection refused`가 나타났다. 방화벽 규칙은 허용되어 있다고 가정할 때, 다음으로 확인할 항목은?
-
-- A. 서버의 웹 프로그램이 해당 포트와 외부 요청을 받을 주소에서 대기 중인지 `ss`로 확인한다.
-- B. 개인 키 파일을 삭제한다.
-- C. SCP로 빈 파일을 서버에 업로드한다.
-- D. DNS 캐시를 무조건 삭제한다.
+복수 선택 문항은 정답이라고 생각하는 항목을 모두 선택해야 정답으로 처리됩니다.
 
 ---
 
-## 정답 및 해설
+<div id="linux-quiz" class="linux-quiz">
+  <div class="lq-header">
+    <p class="lq-eyebrow">CLOUD INFRA LOG · LINUX REVIEW</p>
+    <h2>SSH · 파일 전송 · 웹 연결 · 방화벽</h2>
+    <p>실제 서버 운영 상황을 떠올리며 Linux 핵심 개념을 점검합니다.</p>
+    <div class="lq-meta"><span>총 20문제</span><span>약 10~15분</span><span>초급~초중급</span></div>
+  </div>
+  <div class="lq-progress-wrap">
+    <div class="lq-progress-label"><span id="lq-progress-text">0 / 20 응답</span><span id="lq-progress-percent">0%</span></div>
+    <div class="lq-progress"><div id="lq-progress-bar"></div></div>
+  </div>
+  <div id="lq-questions"></div>
+  <div class="lq-actions">
+    <button type="button" class="lq-submit" id="lq-submit">답안 제출하고 채점하기</button>
+    <button type="button" class="lq-reset" id="lq-reset">처음부터 다시 풀기</button>
+  </div>
+  <div id="lq-result" class="lq-result" aria-live="polite" hidden></div>
+  <p class="lq-footnote">※ 방화벽 설정을 바꿀 때는 기존 SSH 창을 유지하고 22번 허용을 먼저 확인하세요. 개인 키는 누구에게도 공유하지 마세요.</p>
+</div>
 
-<details>
-<summary>정답표 펼치기</summary>
+<style>
+#linux-quiz { --lq-border:var(--border-color,#d9dee7); --lq-muted:var(--text-muted,#687386); --lq-text:var(--text-color,#202938); --lq-panel:var(--code-bg,#f6f8fa); color:var(--lq-text); margin:2rem 0; font-size:.97rem; }
+#linux-quiz * { box-sizing:border-box; }
+#linux-quiz .lq-header { padding:1.6rem; border:1px solid var(--lq-border); border-radius:16px; background:var(--lq-panel); margin-bottom:1.3rem; }
+#linux-quiz .lq-eyebrow { margin:0 0 .5rem; color:var(--lq-muted); font-size:.72rem; letter-spacing:.12em; font-weight:700; }
+#linux-quiz h2 { margin:0 0 .55rem; font-size:1.7rem; }
+#linux-quiz .lq-meta { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem; }
+#linux-quiz .lq-meta span,#linux-quiz .lq-type { border:1px solid var(--lq-border); border-radius:999px; padding:.25rem .65rem; color:var(--lq-muted); font-size:.78rem; }
+#linux-quiz .lq-progress-wrap { margin:1.2rem 0 1.5rem; }
+#linux-quiz .lq-progress-label { display:flex; justify-content:space-between; color:var(--lq-muted); font-size:.82rem; margin-bottom:.45rem; }
+#linux-quiz .lq-progress { height:8px; border-radius:99px; background:var(--lq-border); overflow:hidden; }
+#linux-quiz .lq-progress div { height:100%; width:0; background:#39845b; transition:width .2s ease; }
+#linux-quiz .lq-question { border:1px solid var(--lq-border); border-radius:14px; padding:1.15rem; margin:1rem 0; scroll-margin-top:1rem; }
+#linux-quiz .lq-qtop { display:flex; justify-content:space-between; align-items:center; gap:.6rem; margin-bottom:.7rem; }
+#linux-quiz .lq-number { color:var(--lq-muted); font-size:.82rem; font-weight:700; }
+#linux-quiz .lq-prompt { font-weight:700; line-height:1.65; margin:.4rem 0 1rem; }
+#linux-quiz .lq-options { display:grid; gap:.55rem; }
+#linux-quiz .lq-option { display:flex; align-items:flex-start; gap:.65rem; padding:.75rem .85rem; border:1px solid var(--lq-border); border-radius:10px; cursor:pointer; line-height:1.5; }
+#linux-quiz .lq-option:hover { border-color:#7b8ca5; }
+#linux-quiz .lq-option:has(input:checked) { border-color:#39845b; background:rgba(57,132,91,.08); }
+#linux-quiz .lq-option input { margin-top:.28rem; accent-color:#39845b; flex:0 0 auto; }
+#linux-quiz code { overflow-wrap:anywhere; }
+#linux-quiz .lq-feedback { margin-top:.85rem; padding:.85rem; border-radius:10px; background:var(--lq-panel); line-height:1.65; }
+#linux-quiz .lq-feedback.good { border-left:4px solid #39845b; }
+#linux-quiz .lq-feedback.bad { border-left:4px solid #c47b36; }
+#linux-quiz .lq-feedback strong { display:block; margin-bottom:.25rem; }
+#linux-quiz .lq-actions { display:flex; flex-wrap:wrap; gap:.65rem; margin:1.5rem 0; }
+#linux-quiz button { border-radius:10px; padding:.8rem 1.1rem; font:inherit; font-weight:700; cursor:pointer; }
+#linux-quiz .lq-submit { color:white; background:#286344; border:1px solid #286344; }
+#linux-quiz .lq-reset { color:var(--lq-text); background:transparent; border:1px solid var(--lq-border); }
+#linux-quiz button:disabled { opacity:.55; cursor:not-allowed; }
+#linux-quiz .lq-result { padding:1.2rem; border:1px solid var(--lq-border); border-radius:14px; margin:1rem 0; }
+#linux-quiz .lq-score { font-size:2rem; font-weight:800; margin:.2rem 0; }
+#linux-quiz .lq-footnote { color:var(--lq-muted); font-size:.82rem; line-height:1.6; }
+@media(max-width:600px) { #linux-quiz .lq-header{padding:1.15rem} #linux-quiz h2{font-size:1.4rem} #linux-quiz .lq-question{padding:.9rem} #linux-quiz .lq-actions{flex-direction:column} #linux-quiz .lq-actions button{width:100%} }
+</style>
 
-| 번호 | 정답 | 핵심 개념 |
-|---|---|---|
-| 1 | B | 개인 키와 호스트 키 지문 |
-| 2 | C | 최초 접속 시 서버 지문 검증 |
-| 3 | B | 접속 위치 확인 |
-| 4 | A | 개인 키 권한 400 |
-| 5 | C | known_hosts 변경 경고 |
-| 6 | B | SCP 업로드 |
-| 7 | B | SCP 다운로드 |
-| 8 | B | 서버 경로 표기 |
-| 9 | B | 목적지 폴더 사전 준비 |
-| 10 | B | 로그인 권한과 쓰기 권한의 차이 |
-| 11 | A | LISTEN 포트 확인 |
-| 12 | B | curl 종료 상태 6 |
-| 13 | B | HTTP 404 |
-| 14 | B | HTTP 상태 코드와 종료 상태 |
-| 15 | A | HTTP 오류와 종료 상태 처리 |
-| 16 | B | curl 종료 상태 7 |
-| 17 | C | 클라우드 방화벽과 UFW |
-| 18 | B | SSH 접속 보호 순서 |
-| 19 | A, B, C | 외부 접속의 세 가지 조건 |
-| 20 | A | 연결 거절과 프로그램 대기 상태 |
+<script>
+(() => {
+  const root = document.getElementById('linux-quiz');
+  if (!root || root.dataset.initialized === 'true') return;
+  root.dataset.initialized = 'true';
+  const questions = [{"type": "객관식", "prompt": "SSH 접속에서 개인 키와 서버 호스트 키 지문의 역할로 옳은 것은?", "options": ["개인 키는 서버의 신원을, 지문은 사용자의 자격을 확인한다", "개인 키는 사용자의 접속 자격을, 지문은 접속한 서버가 의도한 서버인지를 확인한다", "둘 다 사용자의 비밀번호를 암호화한다", "접속할 때 개인 키 파일과 지문을 모두 서버로 전송한다"], "answer": [1], "explain": "SSH는 양방향으로 확인합니다. 개인 키 파일 자체는 서버로 전송되지 않고, 서명으로 키를 가졌음을 증명합니다."}, {"type": "객관식", "prompt": "첫 접속에서 지문 확인 질문이 나왔다. 가장 안전한 행동은?", "options": ["항상 나오는 질문이므로 바로 yes를 입력한다", "개인 키의 내용과 지문이 같은지 비교한다", "기존 브라우저 SSH에서 서버 호스트 키 지문을 조회해 대조한 뒤 yes를 입력한다", "<code>known_hosts</code>를 삭제하고 다시 접속한다"], "answer": [2], "explain": "신뢰할 수 있는 기존 경로에서 <code>sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>로 조회해 비교합니다."}, {"type": "객관식", "prompt": "macOS에서 <code>chmod 400 ~/.ssh/linux-lab.pem</code>을 실행하면 어떻게 되는가?", "options": ["모든 사용자가 읽을 수 있다", "소유자가 읽고 쓸 수 있다", "소유자와 그룹이 읽을 수 있다", "소유자만 읽을 수 있다"], "answer": [3], "explain": "400은 소유자에게 읽기만 주고 그룹과 그 밖의 사용자에게는 권한을 주지 않습니다."}, {"type": "객관식", "prompt": "<code>Permission denied (publickey)</code>가 나왔다. 먼저 확인할 것은?", "options": ["사용자 이름과, 지정한 .pem 키가 서버에 등록된 키와 짝인지", "서버의 디스크 여유 공간", "DNS의 A 레코드", "<code>known_hosts</code> 파일의 크기"], "answer": [0], "explain": "서버에는 닿았지만 키 인증이 거부된 상태입니다. 사용자 이름(<code>ubuntu</code>)과 <code>-i</code>로 지정한 키를 확인합니다."}, {"type": "객관식", "prompt": "내 컴퓨터에서 실행한 다음 명령의 결과는?<br><code>scp -i key.pem \"ubuntu@192.0.2.10:/home/ubuntu/error-report.txt\" ./</code>", "options": ["내 컴퓨터의 파일을 서버에 올린다", "서버의 파일을 내 컴퓨터의 현재 폴더로 내려받는다", "서버의 파일을 내 컴퓨터로 이동하고 원본을 삭제한다", "서버 안의 다른 폴더로 복사한다"], "answer": [1], "explain": "서버 경로가 앞(원본)에 있으므로 다운로드입니다. scp는 복사이므로 원본이 남습니다."}, {"type": "복수 선택", "prompt": "scp 사용에 대한 설명으로 옳은 것을 모두 고르세요.", "options": ["목적지에 같은 이름의 파일이 있으면 질문 없이 덮어쓴다", "폴더를 복사할 때는 <code>-r</code> 옵션을 사용한다", "SSH 포트를 지정하는 옵션은 소문자 <code>-p</code>다", "목적지의 상위 폴더가 없으면 자동으로 만들어 준다"], "answer": [0, 1], "explain": "포트 지정은 대문자 <code>-P</code>이고 소문자 <code>-p</code>는 수정 시각과 권한을 유지합니다. 목적지 폴더는 먼저 만들어야 합니다."}, {"type": "객관식", "prompt": "<code>ubuntu</code> 계정으로 SSH 로그인은 되지만 <code>/var/www</code>로 scp 업로드하면 Permission denied가 난다. 적절한 방법은?", "options": ["<code>scp</code> 앞에 <code>sudo</code>를 붙여 내 컴퓨터의 관리자 권한으로 실행한다", "개인 키의 권한을 777로 바꾼다", "홈 폴더에 올린 뒤 서버에서 <code>sudo mv</code>로 옮긴다", "<code>known_hosts</code> 기록을 삭제한다"], "answer": [2], "explain": "전송은 서버에 로그인한 사용자의 권한으로 이루어집니다. 내 컴퓨터의 sudo는 서버 권한을 바꾸지 않습니다."}, {"type": "객관식", "prompt": "서버와 내려받은 <code>error-report.txt</code>의 내용이 같은지 가장 정확하게 확인하는 방법은?", "options": ["두 파일의 이름을 비교한다", "전송 진행 막대가 표시됐는지 확인한다", "두 파일의 수정 시각을 비교한다", "양쪽에서 SHA-256 해시값을 구해 비교한다"], "answer": [3], "explain": "내용이 한 글자만 달라도 해시값이 달라집니다. <code>sha256sum</code>, <code>shasum -a 256</code>, <code>Get-FileHash</code>를 사용합니다."}, {"type": "객관식", "prompt": "<code>ss -ltn</code> 결과의 Local Address가 <code>127.0.0.1:8000</code>이다. 올바른 해석은?", "options": ["서버 자신 안에서만 접속할 수 있다", "모든 IPv4 주소에서 접속을 받는다", "방화벽만 열면 외부에서 접속할 수 있다", "8000번 포트에서 기다리는 프로그램이 없다"], "answer": [0], "explain": "127.0.0.1은 그 컴퓨터 자신을 가리키는 루프백입니다. 외부 접속을 받으려면 대기 주소를 바꿔야 합니다."}, {"type": "객관식", "prompt": "<code>ping</code>과 이름 해석에 대한 설명으로 옳은 것은?", "options": ["ping이 성공하면 SSH와 웹 접속도 가능하다", "이름이 IP로 해석돼도 80·443 포트의 응답은 따로 확인해야 한다", "ping에 응답이 없으면 서버는 반드시 꺼져 있다", "<code>127.0.0.1</code>에 ping이 성공하면 서버가 외부에서 보인다"], "answer": [1], "explain": "ping(ICMP), 이름 해석, 포트 연결은 서로 다른 점검입니다. ICMP만 차단된 경우도 있습니다."}, {"type": "객관식", "prompt": "<code>curl -i</code>로 없는 페이지를 요청해 404를 받았는데 <code>echo \"$?\"</code>는 0이다. 이유는?", "options": ["404는 성공을 뜻하는 상태 코드라서", "서버에 연결하지 못했기 때문에", "curl은 서버의 답장을 가져오는 작업에는 성공했기 때문에", "echo가 항상 0을 출력하기 때문에"], "answer": [2], "explain": "HTTP 상태 코드는 서버의 처리 결과이고, 종료 상태는 curl의 작업 결과입니다."}, {"type": "객관식", "prompt": "404 응답을 curl의 실패(종료 상태 22)로 처리하면서 본문도 확인하는 옵션은?", "options": ["<code>-I</code>", "<code>--fail</code>", "<code>--max-time</code>", "<code>--fail-with-body</code>"], "answer": [3], "explain": "<code>--fail</code>은 오류 본문을 숨기고, <code>--fail-with-body</code>는 본문을 보여 줍니다."}, {"type": "복수 선택", "prompt": "curl 종료 상태와 의미가 올바르게 연결된 것을 모두 고르세요.", "options": ["6: 이름을 주소로 바꾸지 못함", "7: 서버에 연결하지 못함", "28: 정해 둔 시간 안에 끝나지 못함", "22: 인증서가 만료됨"], "answer": [0, 1, 2], "explain": "22는 <code>--fail</code> 계열 옵션을 사용했을 때 HTTP 오류를 실패로 처리한 결과입니다. 인증서 문제는 60 등입니다."}, {"type": "객관식", "prompt": "<code>curl -I</code>(대문자 i)에 대한 설명으로 옳은 것은?", "options": ["HEAD 방식으로 요청해 헤더를 확인한다", "헤더와 본문을 함께 보여 준다", "인증서 검사를 끈다", "상태 코드만 숫자로 출력한다"], "answer": [0], "explain": "소문자 <code>-i</code>는 헤더와 본문을 함께 보여 줍니다. 인증서 검사를 끄는 옵션은 <code>-k</code>입니다."}, {"type": "O/X", "prompt": "<code>python3 -m http.server</code>에서 <code>--directory</code>를 생략하면 <code>--bind 0.0.0.0</code>으로 연 서버는 명령을 실행한 현재 폴더를 공개한다.", "options": ["참", "거짓"], "answer": [0], "explain": "개인 파일이 노출되지 않도록 실습 폴더를 명시합니다. 실제 외부 공개 여부는 방화벽 설정에도 달려 있습니다."}, {"type": "객관식", "prompt": "클라우드 방화벽(Lightsail)과 UFW에 대한 설명으로 옳은 것은?", "options": ["한쪽에 규칙을 추가하면 다른 쪽에도 반영된다", "외부에서 접속하려면 켜져 있는 두 방화벽을 모두 통과해야 한다", "서버 안의 curl이 성공하면 두 방화벽이 모두 열린 것이다", "UFW는 서버 바깥에서 트래픽을 검사한다"], "answer": [1], "explain": "클라우드 방화벽은 서버 바깥, UFW는 서버 안에서 검사합니다. 루프백 요청은 방화벽 확인의 증거가 아닙니다."}, {"type": "객관식", "prompt": "방화벽 규칙에서 내 컴퓨터만 8000번에 접속하도록 할 때 출발지에 적을 값은?", "options": ["서버의 공인 IP", "<code>127.0.0.1</code>", "내 컴퓨터가 인터넷에 나갈 때 쓰는 공인 IP", "서버의 사설 IP"], "answer": [2], "explain": "출발지는 접속하는 쪽의 주소입니다. 네트워크를 옮기면 바뀔 수 있습니다."}, {"type": "객관식", "prompt": "원격 서버에서 UFW를 안전하게 켜는 순서는?", "options": ["UFW 활성화 → 22번 허용 → 새 SSH 확인", "기존 SSH 창 종료 → UFW 활성화 → 22번 허용", "22번 허용 → 복구 예약 취소 → UFW 활성화 → 새 SSH 확인", "22번 허용 → 자동 복구 예약 확인 → UFW 활성화 → 새 SSH 확인 → 예약 취소"], "answer": [3], "explain": "기존 SSH 창은 열어 두고, 새 접속이 성공한 것을 확인한 뒤에 복구 예약을 취소합니다."}, {"type": "객관식", "prompt": "두 방화벽은 8000번을 허용한다. 브라우저에서 즉시 <code>ERR_CONNECTION_REFUSED</code>가 나올 때 먼저 확인할 것은?", "options": ["<code>ss -ltn 'sport = :8000'</code>으로 프로그램의 대기 여부와 주소", "<code>chmod 400</code> 적용 여부", "<code>known_hosts</code>의 서버 지문", "<code>resolvectl</code>로 example.com 조회"], "answer": [0], "explain": "연결 거절은 대체로 서버까지 닿았지만 받는 프로그램이 없다는 신호입니다. 앱이 127.0.0.1에서만 기다리는지 확인합니다."}, {"type": "O/X", "prompt": "<code>sudo systemctl stop ufw-lab-rollback.timer</code>를 실행하면 켜져 있던 UFW도 함께 꺼진다.", "options": ["참", "거짓"], "answer": [1], "explain": "나중에 UFW를 끄려던 예약만 취소됩니다. 현재 켜진 방화벽은 그대로 유지됩니다."}];
+  const container = root.querySelector('#lq-questions');
+  const result = root.querySelector('#lq-result');
+  const submit = root.querySelector('#lq-submit');
+  const reset = root.querySelector('#lq-reset');
+  const letters = ['A','B','C','D'];
 
-</details>
-
-### Q1~Q5. SSH 접속과 인증
-
-**Q1. 정답: B**
-
-개인 키는 사용자가 접속 자격을 증명하는 데 사용하고, 서버 호스트 키 지문은 접속 대상 서버가 의도한 서버인지 확인하는 데 사용합니다. 두 값은 역할이 서로 다릅니다.
-
-**Q2. 정답: C**
-
-최초 접속 시 표시되는 지문을 기존의 신뢰할 수 있는 접속 경로에서 조회한 값과 비교해야 합니다. 지문 확인 없이 무조건 `yes`를 입력하면 다른 서버에 접속하는 상황을 알아채지 못할 수 있습니다.
-
-**Q3. 정답: B**
-
-SSH 접속 전후에 `whoami`, `hostname`, `pwd`를 실행하면 사용자, 컴퓨터 이름, 현재 폴더가 어떻게 바뀌었는지 확인할 수 있습니다. 터미널 창은 내 컴퓨터에 있어도 SSH 접속 후 명령은 서버에서 실행됩니다.
-
-**Q4. 정답: A**
-
-`chmod 400`은 소유자에게 읽기 권한만 주고 그룹과 다른 사용자에게는 권한을 주지 않습니다. 개인 키 파일을 다른 사용자가 읽지 못하도록 제한하는 설정입니다.
-
-**Q5. 정답: C**
-
-서버를 새로 만들거나 운영체제를 재설치하면 호스트 키가 바뀔 수 있습니다. 하지만 다른 서버가 응답하는 상황일 수도 있으므로, 지문을 다시 확인하고 변경 이유가 확인된 경우에만 `known_hosts` 기록을 정리해야 합니다.
-
-### Q6~Q10. SCP 파일 전송
-
-**Q6. 정답: B**
-
-`./practice.log`는 명령을 실행한 내 컴퓨터의 파일이고, `ubuntu@192.0.2.10:`이 붙은 경로는 서버의 경로입니다. 원본이 내 컴퓨터이고 목적지가 서버이므로 업로드입니다.
-
-**Q7. 정답: B**
-
-이번에는 서버 경로가 원본 앞에 있고, `./error-report.txt`가 내 컴퓨터의 목적지입니다. 따라서 서버에서 내 컴퓨터로 내려받는 명령입니다.
-
-**Q8. 정답: B**
-
-`사용자@서버주소:경로` 형식은 서버에 있는 파일이나 폴더를 가리킵니다. 이 표기가 없는 경로는 SCP 명령을 실행한 컴퓨터의 경로로 해석합니다.
-
-**Q9. 정답: B**
-
-SCP는 파일을 복사하는 명령이지 목적지 폴더를 자동으로 준비하는 명령이 아닙니다. 서버에 접속해 `mkdir -p` 등으로 폴더를 먼저 만들어야 합니다.
-
-**Q10. 정답: B**
-
-서버에 로그인할 수 있다는 사실과 특정 폴더에 파일을 쓸 수 있다는 사실은 다릅니다. SCP는 로그인한 사용자의 권한으로 전송하므로, 시스템 폴더에 권한이 없다면 홈 디렉터리에 먼저 올린 뒤 서버에서 필요한 권한으로 옮길 수 있습니다.
-
-### Q11~Q12. 네트워크 연결 정보
-
-**Q11. 정답: A**
-
-`ss -ltn`은 TCP 소켓 중 대기 상태인 항목을 확인하는 데 사용합니다. `sport = :8000` 조건을 붙이면 8000번 포트를 사용하는 항목을 좁혀 볼 수 있습니다.
-
-**Q12. 정답: B**
-
-curl 종료 상태 6은 호스트 이름을 IP 주소로 해석하지 못한 경우입니다. 도메인 철자와 DNS 조회 상태를 확인합니다.
-
-### Q13~Q16. curl과 HTTP 응답
-
-**Q13. 정답: B**
-
-404는 서버에 요청이 도착했고, 서버가 요청한 자료를 찾지 못했다고 응답한 상태입니다. 연결 자체가 실패한 상황과는 구분해야 합니다.
-
-**Q14. 정답: B**
-
-HTTP 상태 코드는 서버가 반환한 응답의 결과이고, 종료 상태는 curl 프로그램 자체의 작업 결과입니다. 기본 curl은 404 응답도 정상적으로 받아오면 종료 상태 0으로 끝날 수 있습니다.
-
-**Q15. 정답: A**
-
-`--fail-with-body`는 HTTP 오류 응답을 curl의 실패로 처리하면서 오류 본문도 보여 줍니다. 따라서 오류 내용을 확인하면서 종료 상태로도 실패 여부를 판단할 수 있습니다.
-
-**Q16. 정답: B**
-
-종료 상태 7은 서버에 연결하지 못한 경우입니다. 서버 주소와 포트가 맞는지, 프로그램이 해당 포트에서 대기 중인지, 방화벽이 연결을 막고 있지 않은지 확인합니다.
-
-### Q17~Q20. 방화벽과 외부 접속
-
-**Q17. 정답: C**
-
-클라우드 방화벽은 서버 바깥에서 들어오는 트래픽을 검사하고, UFW는 Ubuntu 운영체제 안에서 트래픽을 검사합니다. 서로 다른 위치에서 동작하므로 한쪽의 허용 규칙이 다른 쪽에 자동으로 반영되지 않습니다.
-
-**Q18. 정답: B**
-
-UFW를 켜기 전에 SSH 22번 포트를 허용해야 합니다. 자동 복구 예약까지 확인한 뒤 UFW를 활성화하고, 새 터미널에서 SSH 접속이 가능한지 확인한 다음 복구 예약을 취소합니다.
-
-**Q19. 정답: A, B, C**
-
-외부 접속에는 클라우드 방화벽, UFW, 애플리케이션의 대기 주소라는 세 조건이 모두 중요합니다. 서버 내부의 `127.0.0.1` 접속 성공만으로 외부 접속까지 성공한다고 판단할 수는 없습니다.
-
-**Q20. 정답: A**
-
-연결 거절은 서버까지 요청이 도착했지만 해당 주소와 포트에서 연결을 받아 주는 프로그램이 없는 경우에 나타날 수 있습니다. `ss -ltn`으로 실제 대기 주소와 포트를 확인합니다.
+  function render() {
+    container.innerHTML = questions.map((q,i) => {
+      const multi = q.type === '복수 선택', truth = q.type === 'O/X';
+      return `<section class="lq-question" data-q="${i}">
+        <div class="lq-qtop"><span class="lq-number">QUESTION ${String(i+1).padStart(2,'0')}</span><span class="lq-type">${multi?'복수 선택':truth?'O / X':'객관식'}</span></div>
+        <div class="lq-prompt">${q.prompt}</div><div class="lq-options">
+        ${q.options.map((o,j)=>`<label class="lq-option"><input type="${multi?'checkbox':'radio'}" name="lq-${i}" value="${j}"><span>${truth?'':letters[j]+'. '}${o}</span></label>`).join('')}
+        </div><div class="lq-feedback" hidden></div></section>`;
+    }).join('');
+    container.querySelectorAll('input').forEach(el=>el.addEventListener('change',updateProgress));
+    updateProgress(); result.hidden=true; submit.disabled=false;
+  }
+  function updateProgress() {
+    let count=0;
+    questions.forEach((q,i)=>{if(container.querySelector(`input[name="lq-${i}"]:checked`)) count++;});
+    const pct=Math.round(count/questions.length*100);
+    root.querySelector('#lq-progress-text').textContent=`${count} / ${questions.length} 응답`;
+    root.querySelector('#lq-progress-percent').textContent=`${pct}%`;
+    root.querySelector('#lq-progress-bar').style.width=`${pct}%`;
+  }
+  function grade() {
+    let score=0;
+    questions.forEach((q,i)=>{
+      const section=container.querySelector(`[data-q="${i}"]`);
+      const selected=[...section.querySelectorAll('input:checked')].map(el=>Number(el.value)).sort();
+      const expected=[...q.answer].sort();
+      const correct=selected.length===expected.length && selected.every((v,k)=>v===expected[k]);
+      if(correct) score++;
+      const box=section.querySelector('.lq-feedback');
+      box.hidden=false; box.className=`lq-feedback ${correct?'good':'bad'}`;
+      const answer=expected.map(v=>q.type==='O/X'?q.options[v]:letters[v]).join(', ');
+      box.innerHTML=`<strong>${correct?'정답입니다.':`오답입니다. 정답: ${answer}`}</strong>${q.explain}`;
+      section.querySelectorAll('input').forEach(el=>el.disabled=true);
+    });
+    const pct=Math.round(score/questions.length*100);
+    const message=score>=18?'훌륭합니다. 핵심 개념을 잘 이해하고 있습니다.':score>=14?'좋습니다. 틀린 문항의 해설을 중심으로 복습해 보세요.':score>=10?'기본 흐름은 잡혀 있습니다. 관련 글과 실습을 다시 확인해 보세요.':'이번 기회에 기초부터 차근차근 다시 확인해 봅시다.';
+    result.hidden=false;
+    result.innerHTML=`<p class="lq-eyebrow">YOUR RESULT</p><div class="lq-score">${score} / ${questions.length}점</div><p>${pct}% 정답률 · ${message}</p><p>아래 문항별 해설을 확인하고, 헷갈린 개념은 관련 포스트에서 다시 실습해 보세요.</p>`;
+    result.scrollIntoView({behavior:'smooth',block:'center'}); submit.disabled=true;
+  }
+  submit.addEventListener('click',()=>{
+    const missing=questions.findIndex((q,i)=>!container.querySelector(`input[name="lq-${i}"]:checked`));
+    if(missing!==-1) {
+      const target=container.querySelector(`[data-q="${missing}"]`);
+      target.scrollIntoView({behavior:'smooth',block:'center'});
+      target.style.outline='2px solid #c47b36';
+      setTimeout(()=>target.style.outline='',1400);
+      alert(`${missing+1}번 문항에 답을 선택해 주세요.`); return;
+    }
+    grade();
+  });
+  reset.addEventListener('click',()=>{
+    if(!confirm('모든 답안을 지우고 처음부터 다시 풀까요?')) return;
+    render(); root.querySelector('.lq-header').scrollIntoView({behavior:'smooth',block:'start'});
+  });
+  render();
+})();
+</script>
 
 ---
 
 ## 복습할 때 참고할 글
 
-- [12월 15일 - Linux SSH: 내 컴퓨터의 터미널에서 Ubuntu 서버에 접속하고 돌아오기](https://hyunwo.github.io/2026/12/15/linux-ssh-from-local-terminal/)
-- [12월 16일 - Linux scp로 파일 주고받기, IP·포트·이름 해석으로 연결 경로 확인하기](https://hyunwo.github.io/2026/12/16/linux-scp-file-transfer/)
-- [12월 18일 - Linux curl: HTTP 응답과 종료 상태를 따로 읽어 실패한 단계 구분하기](https://hyunwo.github.io/2026/12/18/linux-curl-http-response/)
-- [12월 19일 - Linux 방화벽: 클라우드 방화벽과 Ubuntu 방화벽(UFW) 구분하기](https://hyunwo.github.io/2026/12/19/linux-cloud-firewall-ufw/)
+틀린 문항이 있다면 해당 글의 명령어와 실습 과정을 다시 확인해 보세요.
 
----
+1. [Linux SSH: 내 컴퓨터의 터미널에서 Ubuntu 서버에 접속하고 돌아오기](https://hyunwo.github.io/2026/12/15/linux-ssh-from-local-terminal/)
+2. [Linux scp로 파일 주고받기, IP·포트·이름 해석으로 연결 경로 확인하기](https://hyunwo.github.io/2026/12/16/linux-scp-file-transfer/)
+3. [Linux curl: HTTP 응답과 종료 상태를 따로 읽어 실패한 단계 구분하기](https://hyunwo.github.io/2026/12/18/linux-curl-http-response/)
+4. [Linux 방화벽: 클라우드 방화벽과 Ubuntu 방화벽(UFW) 구분하기](https://hyunwo.github.io/2026/12/19/linux-cloud-firewall-ufw/)
 
-**이번 복습의 핵심은 명령어 자체를 외우는 것보다, 명령을 어느 컴퓨터에서 실행하는지와 연결이 어느 단계에서 실패했는지를 구분하는 것입니다.**
+## 마무리
 
-SSH는 접속 대상과 사용자를 확인하고, SCP는 파일이 어느 컴퓨터에서 어느 컴퓨터로 이동하는지 확인합니다. 네트워크와 HTTP 점검에서는 IP·포트·이름 해석, HTTP 상태 코드, curl 종료 상태를 따로 읽습니다. 외부 접속이 안 될 때는 클라우드 방화벽, UFW, 프로그램의 대기 주소를 순서대로 확인합니다.
+연결이 안 될 때는 주소, 포트, 프로그램의 대기 상태, 방화벽, 인증을 하나씩 확인해 원인을 좁혀 보세요. HTTP 응답을 받았다면 상태 코드와 `curl`의 종료 상태를 따로 읽는 것도 잊지 마세요.
